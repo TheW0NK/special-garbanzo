@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Channel Crawler</title>
+<style>
+  :root{--bg:#0a0b0d;--panel:#131519;--border:#242830;--border2:#2f333c;--text:#e6e7ea;--muted:#8b8f98;--accent:#2dd4a7;--accent-dim:#0f3d33;--amber:#f0b429;--amber-dim:#3d2f0a;--danger:#e5484d;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:#101216;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .icon{width:30px;height:30px;border-radius:6px;background:var(--accent-dim);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;border:1px solid #14503f;}
+  .brand h1{font-size:14px;margin:0;font-weight:600;}
+  .brand p{font-size:11px;color:var(--muted);margin:2px 0 0;}
+  .status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:10px;}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--danger);}
+  .dot.live{background:var(--accent);}
+  .layout{display:flex;max-width:1280px;margin:0 auto;padding:20px 24px;gap:22px;align-items:flex-start;}
+  aside{width:270px;flex-shrink:0;position:sticky;top:20px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;}
+  label.field{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px;font-weight:600;}
+  input[type=text],input[type=number],input[type=password],select,textarea{width:100%;background:#0d0f13;border:1px solid var(--border2);border-radius:6px;color:var(--text);padding:8px 10px;font-size:12.5px;font-family:inherit;}
+  input:focus,select:focus{outline:none;border-color:var(--accent);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .chip{border:1px solid var(--border2);background:#0d0f13;color:var(--muted);padding:5px 10px;border-radius:20px;font-size:11.5px;cursor:pointer;user-select:none;}
+  .chip.active{background:var(--accent-dim);border-color:#14503f;color:var(--accent);}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:12.5px;}
+  .toggle-row input{width:auto;accent-color:var(--accent);}
+  button{cursor:pointer;font-family:inherit;}
+  .btn-primary{width:100%;background:var(--accent);color:#04231b;border:none;border-radius:7px;padding:10px;font-size:13px;font-weight:600;}
+  .btn-primary:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:7px 10px;font-size:12px;}
+  .btn-ghost:hover{background:#181b20;}
+  .btn-text{background:none;border:none;color:var(--muted);font-size:11px;padding:0;}
+  .btn-text:hover{color:var(--text);}
+  main{flex:1;min-width:0;}
+  .resultsbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:12px;color:var(--muted);}
+  .resultsbar b{color:var(--text);}
+  .results{display:flex;flex-direction:column;gap:8px;}
+  .result{display:flex;gap:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;align-items:flex-start;}
+  .result img.pfp{width:44px;height:44px;border-radius:50%;flex-shrink:0;background:#222;object-fit:cover;}
+  .result .meta{flex:1;min-width:0;}
+  .result .nameline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .result .nameline .name{font-weight:600;font-size:13.5px;}
+  .result .handle{color:var(--muted);font-size:12px;}
+  .badge{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border2);background:#0d0f13;color:var(--muted);border-radius:5px;padding:2px 7px;font-size:10.5px;}
+  .badge.green{background:var(--accent-dim);border-color:#14503f;color:var(--accent);}
+  .badge.amber{background:var(--amber-dim);border-color:#5c4813;color:var(--amber);}
+  .statline{display:flex;gap:14px;color:var(--muted);font-size:11.5px;margin-top:5px;}
+  .desc{font-size:11.5px;color:var(--muted);margin-top:6px;max-width:600px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  .side-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;}
+  .empty,.setup{text-align:center;padding:60px 20px;color:var(--muted);border:1px dashed var(--border2);border-radius:10px;font-size:13px;line-height:1.6;}
+  .setup code{background:#0d0f13;padding:1px 5px;border-radius:4px;color:var(--accent);}
+  .error{background:#2a1214;border:1px solid #5c1f22;color:#f4a3a6;border-radius:8px;padding:10px 12px;font-size:12px;margin-bottom:12px;}
+  .footer-note{font-size:10.5px;color:#565a63;margin-top:6px;line-height:1.5;}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;}
+  .modal-bg.open{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:460px;max-width:90vw;max-height:80vh;display:flex;flex-direction:column;}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);}
+  .modal-head h2{font-size:13.5px;margin:0;}
+  .modal-body{overflow-y:auto;padding:10px 16px;}
+  .modal-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;}
+  .outreach-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+  .outreach-row:last-child{border-bottom:none;}
+  .spinner{width:14px;height:14px;border:2px solid #04231b;border-top-color:transparent;border-radius:50%;display:inline-block;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="icon">CC</div>
+    <div>
+      <h1>Channel Crawler</h1>
+      <p>Live discovery via the YouTube Data API</p>
+    </div>
+  </div>
+  <div class="status">
+    <span id="quotaNote">no key set</span>
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText">not connected</span>
+    <button class="btn-ghost" onclick="openOutreach()">Outreach list (<span id="outreachCount">0</span>)</button>
+  </div>
+</div>
+
+<div class="layout">
+  <aside>
+    <div class="card">
+      <label class="field">YouTube Data API key</label>
+      <input type="password" id="apiKey" placeholder="AIza...">
+      <div class="footer-note">Stored locally for you only, never sent anywhere but Google. Get one free at console.cloud.google.com &gt; APIs &amp; Services &gt; enable "YouTube Data API v3" &gt; Credentials.</div>
+    </div>
+
+    <div class="card">
+      <label class="field">Keyword</label>
+      <input type="text" id="keyword" placeholder="e.g. crystal pvp, sourdough">
+      <label class="field" style="margin-top:12px;">Topics</label>
+      <div class="chips" id="topicChips"></div>
+    </div>
+
+    <div class="card">
+      <label class="field">Subscriber range</label>
+      <div class="row2">
+        <input type="number" id="subMin" value="1000" min="0" placeholder="min">
+        <input type="number" id="subMax" value="2000000" min="0" placeholder="max">
+      </div>
+      <div class="chips" style="margin-top:8px;">
+        <span class="chip" onclick="setRange(0,1000)">Nano &lt;1K</span>
+        <span class="chip" onclick="setRange(1000,10000)">Micro 1-10K</span>
+        <span class="chip" onclick="setRange(10000,100000)">Mid 10-100K</span>
+        <span class="chip" onclick="setRange(100000,1000000)">Large 100K-1M</span>
+        <span class="chip" onclick="setRange(1000000,50000000)">Huge 1M+</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row2">
+        <div>
+          <label class="field">Country</label>
+          <select id="country">
+            <option value="">Any</option>
+            <option value="US">US</option><option value="GB">UK</option><option value="CA">CA</option>
+            <option value="DE">DE</option><option value="AU">AU</option><option value="BR">BR</option>
+            <option value="IN">IN</option><option value="FR">FR</option><option value="MX">MX</option>
+          </select>
+        </div>
+        <div>
+          <label class="field">Language bias</label>
+          <select id="lang">
+            <option value="">Any</option>
+            <option value="en">English</option><option value="de">German</option>
+            <option value="es">Spanish</option><option value="pt">Portuguese</option>
+            <option value="fr">French</option><option value="ja">Japanese</option>
+          </select>
+        </div>
+      </div>
+      <div class="footer-note">Country/language are soft signals from the channel's declared metadata and search relevance &mdash; YouTube doesn't expose a hard filter for either.</div>
+    </div>
+
+    <div class="card">
+      <label class="field">Requires</label>
+      <div class="toggle-row"><span>Website found in bio</span><input type="checkbox" id="needWebsite"></div>
+      <div class="toggle-row"><span>Email found in bio</span><input type="checkbox" id="needEmail"></div>
+      <div class="footer-note">Detected by scanning the channel's public "About" description for URLs/emails. Approximate &mdash; not every creator lists these there.</div>
+    </div>
+
+    <button class="btn-primary" id="crawlBtn" onclick="runCrawl(true)">Crawl YouTube</button>
+    <div class="footer-note" id="quotaFooter" style="text-align:center;">Each crawl uses ~100-300 quota units. Free daily quota is 10,000 units.</div>
+  </aside>
+
+  <main>
+    <div id="errorBox"></div>
+    <div class="resultsbar">
+      <span><b id="resultCount">0</b> channels in this batch</span>
+      <button class="btn-text" id="loadMoreBtn" onclick="runCrawl(false)" style="display:none;">Load more results &rarr;</button>
+    </div>
+    <div class="results" id="results">
+      <div class="setup">
+        Paste an API key, pick a topic or keyword, set a subscriber range, then hit <b>Crawl YouTube</b>.<br>
+        <span style="font-size:11.5px;">Running this from inside the chat preview? Live fetches to <code>googleapis.com</code> are blocked by the sandbox &mdash; download this file and open it directly in a browser tab for it to actually work.</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-bg" id="outreachModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Outreach list</h2>
+      <button class="btn-text" onclick="closeOutreach()">Close</button>
+    </div>
+    <div class="modal-body" id="outreachBody"></div>
+    <div class="modal-foot">
+      <button class="btn-ghost" onclick="exportCSV()">Export CSV</button>
+      <button class="btn-ghost" onclick="clearOutreach()">Clear all</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOPICS = ["PvP","Survival","Modded","Creative","Redstone","Anarchy","Speedrunning","Bedwars","Skywars","Roleplay","Hardcore",
+  "Programming","Web dev","Game dev","Cybersecurity","AI/ML","Tech reviews","Gadgets",
+  "Cooking","Baking","Fitness","Bodybuilding","Running","Yoga",
+  "Music production","Guitar","Piano","Singing",
+  "Comedy","Vlogging","Podcasts","ASMR","Storytime",
+  "Finance","Investing","Crypto","Entrepreneurship",
+  "Art","Digital art","Animation","Photography",
+  "Science","Education","History","Space",
+  "Travel","Outdoors","Cars","Motorcycles",
+  "Beauty","Fashion","DIY","Home improvement",
+  "Anime","Movies/TV reviews","Sports","Esports","Pets"];
+
+let selectedTopics = new Set();
+let currentPageToken = null;
+let lastQueryKey = null;
+let outreach = [];
+
+function el(id){return document.getElementById(id);}
+
+function initTopics(){
+  const wrap = el('topicChips');
+  TOPICS.forEach(t=>{
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.textContent = t;
+    c.onclick = ()=>{
+      if(selectedTopics.has(t)){selectedTopics.delete(t); c.classList.remove('active');}
+      else {selectedTopics.add(t); c.classList.add('active');}
+    };
+    wrap.appendChild(c);
+  });
+}
+initTopics();
+
+function setRange(min,max){ el('subMin').value = min; el('subMax').value = max; }
+
+function loadState(){
+  try{
+    const key = localStorage.getItem('yt-crawler-apikey');
+    if(key) el('apiKey').value = key;
+    const list = localStorage.getItem('yt-crawler-outreach');
+    if(list) outreach = JSON.parse(list);
+    updateOutreachCount();
+  }catch(e){
+    /* localStorage can throw in some locked-down/private-browsing contexts - fail quietly */
+  }
+}
+loadState();
+
+function saveApiKey(){
+  const k = el('apiKey').value.trim();
+  try{ if(k) localStorage.setItem('yt-crawler-apikey', k); }catch(e){}
+}
+el('apiKey').addEventListener('change', saveApiKey);
+
+function saveOutreach(){
+  try{ localStorage.setItem('yt-crawler-outreach', JSON.stringify(outreach)); }catch(e){}
+  updateOutreachCount();
+}
+function updateOutreachCount(){ el('outreachCount').textContent = outreach.length; }
+
+function showError(msg){
+  el('errorBox').innerHTML = '<div class="error">'+msg+'</div>';
+}
+function clearError(){ el('errorBox').innerHTML = ''; }
+
+function setStatus(live, text){
+  el('statusDot').className = 'dot' + (live?' live':'');
+  el('statusText').textContent = text;
+}
+
+async function runCrawl(isNewSearch){
+  const apiKey = el('apiKey').value.trim();
+  if(!apiKey){ showError('Add a YouTube Data API key first.'); return; }
+  clearError();
+
+  const keyword = el('keyword').value.trim();
+  const topics = Array.from(selectedTopics);
+  const queryTerms = topics.length ? topics.join(' OR ') : '';
+  const q = [keyword, queryTerms].filter(Boolean).join(' ') || 'youtube channel';
+
+  const subMin = Number(el('subMin').value) || 0;
+  const subMax = Number(el('subMax').value) || Infinity;
+  const country = el('country').value;
+  const lang = el('lang').value;
+  const needWebsite = el('needWebsite').checked;
+  const needEmail = el('needEmail').checked;
+
+  const queryKey = JSON.stringify({q, country, lang});
+  if(isNewSearch || queryKey !== lastQueryKey){
+    currentPageToken = null;
+    el('results').innerHTML = '';
+    lastQueryKey = queryKey;
+  }
+
+  const btn = el('crawlBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Crawling...';
+  setStatus(false, 'connecting');
+
+  try{
+    const searchParams = new URLSearchParams({
+      part:'snippet', type:'channel', maxResults:'50', q, key: apiKey
+    });
+    if(country) searchParams.set('regionCode', country);
+    if(lang) searchParams.set('relevanceLanguage', lang);
+    if(currentPageToken) searchParams.set('pageToken', currentPageToken);
+
+    const searchRes = await fetch('https://www.googleapis.com/youtube/v3/search?'+searchParams.toString());
+    const searchData = await searchRes.json();
+    if(searchData.error) throw new Error(searchData.error.message || 'Search request failed.');
+
+    const ids = (searchData.items||[]).map(i=>i.snippet.channelId || i.id.channelId).filter(Boolean);
+    currentPageToken = searchData.nextPageToken || null;
+    el('loadMoreBtn').style.display = currentPageToken ? 'inline' : 'none';
+
+    if(ids.length === 0){
+      setStatus(true,'connected'); btn.disabled=false; btn.textContent='Crawl YouTube';
+      if(isNewSearch) el('results').innerHTML = '<div class="empty">No channels found for this query. Try a broader keyword or topic.</div>';
+      return;
+    }
+
+    const chanParams = new URLSearchParams({
+      part:'snippet,statistics,brandingSettings', id: ids.join(','), key: apiKey
+    });
+    const chanRes = await fetch('https://www.googleapis.com/youtube/v3/channels?'+chanParams.toString());
+    const chanData = await chanRes.json();
+    if(chanData.error) throw new Error(chanData.error.message || 'Channel lookup failed.');
+
+    setStatus(true,'connected');
+    el('quotaNote').textContent = 'key active';
+
+    let items = chanData.items || [];
+    items = items.filter(c=>{
+      const stats = c.statistics || {};
+      if(stats.hiddenSubscriberCount) return false;
+      const subs = Number(stats.subscriberCount || 0);
+      if(subs < subMin || subs > subMax) return false;
+      if(country && c.snippet.country && c.snippet.country !== country) return false;
+      return true;
+    }).map(c=>{
+      const desc = (c.snippet.description || '');
+      const urlMatch = desc.match(/https?:\/\/(?!(?:www\.)?(youtube|youtu\.be|twitter|x\.com|instagram|tiktok|discord|twitch)\S*)\S+/i);
+      const emailMatch = desc.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+      return {
+        id: c.id,
+        name: c.snippet.title,
+        handle: c.snippet.customUrl ? (c.snippet.customUrl.startsWith('@') ? c.snippet.customUrl : '@'+c.snippet.customUrl) : '',
+        pfp: c.snippet.thumbnails && (c.snippet.thumbnails.default||{}).url,
+        subs: Number((c.statistics||{}).subscriberCount || 0),
+        videos: Number((c.statistics||{}).videoCount || 0),
+        views: Number((c.statistics||{}).viewCount || 0),
+        country: c.snippet.country || '',
+        desc: desc,
+        website: urlMatch ? urlMatch[0] : null,
+        email: emailMatch ? emailMatch[0] : null,
+      };
+    });
+
+    if(needWebsite) items = items.filter(c=>c.website);
+    if(needEmail) items = items.filter(c=>c.email);
+
+    renderResults(items, isNewSearch);
+  }catch(err){
+    setStatus(false,'error');
+    showError('Crawl failed: ' + err.message + '. If you\'re previewing this inside a chat sandbox, download the file and open it directly in a browser tab instead.');
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'Crawl YouTube';
+  }
+}
+
+function fmtNum(n){
+  if(n>=1000000) return (n/1000000).toFixed(1).replace(/\.0$/,'')+'M';
+  if(n>=1000) return (n/1000).toFixed(1).replace(/\.0$/,'')+'K';
+  return String(n);
+}
+
+function renderResults(items, isNewSearch){
+  const wrap = el('results');
+  if(isNewSearch) wrap.innerHTML = '';
+  if(items.length === 0 && isNewSearch){
+    wrap.innerHTML = '<div class="empty">No channels matched your filters in this batch. Try Load more, or widen the subscriber range.</div>';
+  }
+  items.forEach(c=>{
+    const isSaved = outreach.some(o=>o.id===c.id);
+    const div = document.createElement('div');
+    div.className = 'result';
+    div.innerHTML = `
+      <img class="pfp" src="${c.pfp||''}" alt="">
+      <div class="meta">
+        <div class="nameline">
+          <span class="name">${escapeHtml(c.name)}</span>
+          ${c.handle? '<span class="handle">'+escapeHtml(c.handle)+'</span>' : ''}
+        </div>
+        <div class="statline">
+          <span>${fmtNum(c.subs)} subs</span>
+          <span>${fmtNum(c.videos)} videos</span>
+          <span>${fmtNum(c.views)} total views</span>
+          ${c.country? '<span>'+c.country+'</span>' : ''}
+        </div>
+        <div class="desc">${escapeHtml(c.desc || 'No description.')}</div>
+      </div>
+      <div class="side-actions">
+        ${c.website? '<span class="badge green">Website</span>' : ''}
+        ${c.email? '<span class="badge amber">Email</span>' : ''}
+        <button class="btn-ghost saveBtn" data-id="${c.id}">${isSaved?'Saved':'Save to outreach'}</button>
+      </div>
+    `;
+    div.querySelector('.saveBtn').onclick = (e)=>toggleSave(c, e.target);
+    wrap.appendChild(div);
+  });
+  el('resultCount').textContent = wrap.querySelectorAll('.result').length;
+}
+
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function toggleSave(c, btnEl){
+  const idx = outreach.findIndex(o=>o.id===c.id);
+  if(idx>=0){ outreach.splice(idx,1); btnEl.textContent='Save to outreach'; }
+  else { outreach.push(c); btnEl.textContent='Saved'; }
+  saveOutreach();
+}
+
+function openOutreach(){
+  const body = el('outreachBody');
+  if(outreach.length===0){ body.innerHTML = '<div class="empty" style="border:none;padding:24px 0;">No channels saved yet.</div>'; }
+  else{
+    body.innerHTML = outreach.map(c=>`
+      <div class="outreach-row">
+        <span>${escapeHtml(c.name)} <span style="color:var(--muted)">${escapeHtml(c.handle||'')}</span></span>
+        <span style="color:var(--muted)">${fmtNum(c.subs)} subs</span>
+      </div>
+    `).join('');
+  }
+  el('outreachModal').classList.add('open');
+}
+function closeOutreach(){ el('outreachModal').classList.remove('open'); }
+function clearOutreach(){ outreach = []; saveOutreach(); openOutreach(); }
+function exportCSV(){
+  const rows = [['name','handle','subs','videos','views','country','website','email']];
+  outreach.forEach(c=>rows.push([c.name,c.handle,c.subs,c.videos,c.views,c.country,c.website||'',c.email||'']));
+  const csv = rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'outreach-list.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
